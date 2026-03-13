@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EditoFlow Ultra - Générateur Sémantique</title>
+    
+    <!-- Meta tags pour l'installation sur iPhone (PWA) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="EditoFlow">
+    <meta name="theme-color" content="#4f46e5">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #f8fafc; 
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .mindmap-area {
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 24px 24px;
+            background-color: #ffffff;
+        }
+
+        .adj-pill {
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(99, 102, 241, 0.2);
+        }
+        .adj-pill:hover {
+            transform: translateY(-2px);
+            background-color: #4f46e5;
+            color: white;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+        }
+
+        .loader {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #4f46e5;
+            border-radius: 50%;
+            width: 14px;
+            height: 14px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .kanban-column { min-height: 70vh; background: #f1f5f9; border-radius: 2rem; padding: 1.5rem; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: #4f46e5;
+            margin-bottom: 1.5rem;
+            padding-left: 1rem;
+            border-left: 4px solid #4f46e5;
+        }
+
+        .opti-badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        /* Ajustements pour l'encoche de l'iPhone */
+        header {
+            padding-top: env(safe-area-inset-top);
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-safe">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="px-6 py-4 flex justify-between items-center max-w-7xl mx-auto">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-xl shadow-lg shadow-indigo-200">
+                    <i class="fas fa-brain text-white text-lg"></i>
+                </div>
+                <h1 class="text-lg font-extrabold text-slate-900 tracking-tight">EditoFlow</h1>
+            </div>
+            <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-bold shadow-lg transition-all flex items-center text-xs">
+                <i class="fas fa-plus mr-2"></i> Nouveau
+            </button>
+        </div>
+    </header>
+
+    <main class="p-4 md:p-8 max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="kanban">
+            <!-- Colonnes Kanban -->
+            <div class="kanban-column" id="col-ideas">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center"><i class="fas fa-lightbulb mr-2 text-amber-400"></i> Idées</h3>
+                    <span id="count-ideas" class="text-[10px] bg-slate-200 px-2 py-0.5 rounded-full font-bold">0</span>
+                </div>
+                <div class="space-y-4" id="list-ideas"></div>
+            </div>
+            <div class="kanban-column" id="col-progress">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center"><i class="fas fa-pen-nib mr-2 text-indigo-500"></i> En cours</h3>
+                    <span id="count-progress" class="text-[10px] bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full font-bold">0</span>
+                </div>
+                <div class="space-y-4" id="list-progress"></div>
+            </div>
+            <div class="kanban-column" id="col-done">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center"><i class="fas fa-check-circle mr-2 text-emerald-500"></i> Publié</h3>
+                    <span id="count-done" class="text-[10px] bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded-full font-bold">0</span>
+                </div>
+                <div class="space-y-4" id="list-done"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL PRINCIPALE -->
+    <div id="modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center z-[100] p-2 md:p-4">
+        <div class="bg-white w-full max-w-5xl rounded-[2rem] md:rounded-[2.5rem] shadow-2xl overflow-y-auto max-h-[98vh] border border-white/20">
+            <div class="px-6 md:px-10 py-4 md:py-6 border-b flex justify-between items-center sticky top-0 bg-white z-20">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-black text-slate-900">Brief Stratégique</h2>
+                    <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Sémantique & Performance</p>
+                </div>
+                <button onclick="closeModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-500 p-2 md:p-3 rounded-full transition-all"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <form id="article-form" onsubmit="saveArticle(event)" class="p-6 md:p-10 space-y-8 md:space-y-12">
+                <input type="hidden" id="art-id">
+
+                <!-- 1. IDENTITÉ & INTENTION -->
+                <section>
+                    <div class="section-title">1. Identité & Intentions</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 mb-6">
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Titre du contenu (H1)</label>
+                            <input type="text" id="art-title" required class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-3 md:px-6 md:py-4 outline-none focus:border-indigo-500 transition-all font-bold text-md md:text-lg">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Angle éditorial</label>
+                            <textarea id="art-description" class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-3 h-24 resize-none outline-none text-sm" placeholder="Message clé..."></textarea>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Intention</label>
+                                <select id="art-intent" class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-3 outline-none font-bold text-sm">
+                                    <option value="Informative">🎓 Informative</option>
+                                    <option value="Transactionnelle">💰 Transactionnelle</option>
+                                    <option value="Commerciale">🔍 Commerciale</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Slug URL</label>
+                                <input type="text" id="art-slug" class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-3 outline-none font-mono text-xs text-indigo-600">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-slate-100 rounded-[1.5rem] md:rounded-[2rem] p-6 space-y-4">
+                        <div class="flex items-center space-x-2 text-slate-800">
+                            <i class="fas fa-project-diagram text-indigo-500"></i>
+                            <h4 class="text-[10px] font-black uppercase tracking-widest">Carte Mentale d'Intentions</h4>
+                        </div>
+                        <textarea id="art-mindmap" class="mindmap-area w-full border-2 border-slate-200 rounded-xl p-4 md:p-6 h-32 md:h-40 resize-none outline-none text-sm font-medium shadow-inner" placeholder="Pourquoi ? Besoins ? Questions ?"></textarea>
+                    </div>
+                </section>
+
+                <!-- 2. MOTS-CLÉS & SÉMANTIQUE -->
+                <section>
+                    <div class="section-title">2. Sémantique</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 mb-6">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Mot-clé Principal</label>
+                            <input type="text" id="art-kw-primary" class="w-full border-2 border-indigo-100 bg-indigo-50/30 rounded-xl px-4 py-3 text-sm font-black text-indigo-700 outline-none" placeholder="Focus principal">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Longue Traîne</label>
+                            <input type="text" id="art-kw-secondary" class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-4 py-3 text-sm outline-none" placeholder="Variantes SEO">
+                        </div>
+                    </div>
+
+                    <div class="bg-indigo-900 rounded-[1.5rem] md:rounded-[2rem] p-6 md:p-8 space-y-6">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div class="flex items-center space-x-2 text-white">
+                                <i class="fas fa-wand-magic-sparkles text-indigo-400"></i>
+                                <h4 class="text-[10px] font-black uppercase tracking-widest">Assistant Sémantique</h4>
+                            </div>
+                            <div class="flex bg-white rounded-xl overflow-hidden border-2 border-indigo-400">
+                                <input type="text" id="adj-seed" placeholder="Concept..." class="px-4 py-2 outline-none text-sm w-full">
+                                <button type="button" onclick="generateAdjectives()" id="btn-gen" class="bg-indigo-600 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest">Générer</button>
+                            </div>
+                        </div>
+                        <div id="adj-results" class="flex flex-wrap gap-2 min-h-[40px] p-4 bg-black/20 rounded-xl">
+                            <p class="text-indigo-300/50 text-[10px] italic">Saisissez un concept...</p>
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-black text-indigo-300 uppercase mb-2">Lexique Qualificatif Sélectionné</label>
+                            <input type="text" id="art-adjectives" class="w-full bg-white/10 border-2 border-white/10 rounded-xl px-4 py-3 outline-none text-white font-bold text-md placeholder:text-white/20" placeholder="Onctueux, prestigieux...">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. STRUCTURE & WEB -->
+                <section>
+                    <div class="section-title">3. Structure & Web Opti</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Balisage Hn</label>
+                                <textarea id="art-structure" class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl p-4 h-32 font-mono text-[11px] text-indigo-600 resize-none outline-none" placeholder="H2: Section..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Meta Title</label>
+                                <input type="text" id="art-meta-title" class="w-full border-2 border-slate-100 rounded-xl px-4 py-3 text-sm font-bold outline-none">
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="p-6 bg-indigo-50/50 border-2 border-indigo-100 rounded-[1.5rem]">
+                                <h4 class="text-[10px] font-black uppercase tracking-widest text-indigo-900 mb-3"><i class="fas fa-bolt mr-2"></i> Image Opti</h4>
+                                <div class="flex items-center space-x-3 mb-3">
+                                    <div id="img-preview" class="w-16 h-16 bg-white border-2 border-indigo-100 rounded-xl flex items-center justify-center overflow-hidden">
+                                        <i class="fas fa-image text-slate-300" id="img-icon"></i>
+                                        <img id="img-actual" class="hidden w-full h-full object-cover">
+                                    </div>
+                                    <div class="flex-1 space-y-2">
+                                        <input type="file" onchange="handleImage(this)" class="text-[8px] block w-full">
+                                        <div class="flex gap-2">
+                                            <label class="flex items-center space-x-1 text-[9px] font-bold text-slate-600 bg-white px-2 py-1 rounded border">
+                                                <input type="checkbox" id="art-opt-webp" checked> <span>WebP</span>
+                                            </label>
+                                            <label class="flex items-center space-x-1 text-[9px] font-bold text-slate-600 bg-white px-2 py-1 rounded border">
+                                                <input type="checkbox" id="art-opt-lazy" checked> <span>Lazy</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <input type="text" id="art-img-alt" class="w-full bg-white border border-indigo-100 rounded-lg px-3 py-2 text-[10px]" placeholder="Texte ALT SEO">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Meta Description</label>
+                                <textarea id="art-meta-desc" class="w-full border-2 border-slate-100 rounded-xl p-4 h-20 text-sm resize-none outline-none" placeholder="Snippet..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-4 border-2 border-slate-100 rounded-xl font-black text-slate-400 uppercase text-[10px] tracking-widest">Fermer</button>
+                    <button type="submit" class="flex-1 bg-indigo-600 text-white py-4 rounded-xl font-black shadow-xl uppercase text-[10px] tracking-widest">Sauvegarder</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = "";
+        let articles = JSON.parse(localStorage.getItem('edito-sem-ultra-v4')) || [];
+
+        async function generateAdjectives() {
+            const seed = document.getElementById('adj-seed').value.trim();
+            if (!seed) return;
+
+            const btn = document.getElementById('btn-gen');
+            const results = document.getElementById('adj-results');
+            
+            btn.disabled = true;
+            btn.innerHTML = `<span class="loader"></span>`;
+            results.innerHTML = `<p class="text-indigo-300 text-[10px] animate-pulse">Inspiration...</p>`;
+
+            const userQuery = `Génère 15 adjectifs riches pour qualifier : "${seed}". Réponds en JSON : { "adjectives": [] }`;
+
+            try {
+                let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: userQuery }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+
+                const result = await response.json();
+                const data = JSON.parse(result.candidates[0].content.parts[0].text);
+                
+                results.innerHTML = '';
+                data.adjectives.forEach(adj => {
+                    const span = document.createElement('span');
+                    span.className = "adj-pill bg-white text-indigo-600 px-3 py-1 rounded-lg text-[9px] font-bold uppercase shadow-sm";
+                    span.textContent = adj;
+                    span.onclick = () => {
+                        const input = document.getElementById('art-adjectives');
+                        input.value = input.value ? input.value + ', ' + adj : adj;
+                    };
+                    results.appendChild(span);
+                });
+            } catch (err) {
+                results.innerHTML = `<p class="text-red-400 text-[10px]">Erreur.</p>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = "Générer";
+            }
+        }
+
+        function handleImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('img-icon').classList.add('hidden');
+                    const img = document.getElementById('img-actual');
+                    img.src = e.target.result;
+                    img.classList.remove('hidden');
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function openModal(id = null) {
+            document.getElementById('article-form').reset();
+            document.getElementById('img-actual').classList.add('hidden');
+            document.getElementById('img-icon').classList.remove('hidden');
+            document.getElementById('adj-results').innerHTML = `<p class="text-indigo-300/50 text-[10px] italic">Saisissez un concept...</p>`;
+            
+            document.getElementById('art-id').value = id || '';
+            if (id) {
+                const art = articles.find(a => a.id == id);
+                if(art) {
+                    document.getElementById('art-title').value = art.title || '';
+                    document.getElementById('art-description').value = art.description || '';
+                    document.getElementById('art-intent').value = art.intent || 'Informative';
+                    document.getElementById('art-slug').value = art.slug || '';
+                    document.getElementById('art-mindmap').value = art.mindmap || '';
+                    document.getElementById('art-kw-primary').value = art.kwPrimary || '';
+                    document.getElementById('art-kw-secondary').value = art.kwSecondary || '';
+                    document.getElementById('art-adjectives').value = art.adjectives || '';
+                    document.getElementById('art-structure').value = art.structure || '';
+                    document.getElementById('art-meta-title').value = art.metaTitle || '';
+                    document.getElementById('art-meta-desc').value = art.metaDesc || '';
+                    document.getElementById('art-img-alt').value = art.imgAlt || '';
+                    document.getElementById('art-opt-webp').checked = art.optWebp ?? true;
+                    document.getElementById('art-opt-lazy').checked = art.optLazy ?? true;
+                    
+                    if (art.img) {
+                        const img = document.getElementById('img-actual');
+                        img.src = art.img;
+                        img.classList.remove('hidden');
+                        document.getElementById('img-icon').classList.add('hidden');
+                    }
+                }
+            }
+            document.getElementById('modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() { 
+            document.getElementById('modal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+
+        function saveArticle(e) {
+            e.preventDefault();
+            const id = document.getElementById('art-id').value;
+            const imgActual = document.getElementById('img-actual');
+            const imgData = imgActual.src;
+            
+            const data = {
+                id: id ? parseInt(id) : Date.now(),
+                status: id ? articles.find(a => a.id == id).status : 'ideas',
+                title: document.getElementById('art-title').value,
+                description: document.getElementById('art-description').value,
+                intent: document.getElementById('art-intent').value,
+                slug: document.getElementById('art-slug').value,
+                mindmap: document.getElementById('art-mindmap').value,
+                kwPrimary: document.getElementById('art-kw-primary').value,
+                kwSecondary: document.getElementById('art-kw-secondary').value,
+                adjectives: document.getElementById('art-adjectives').value,
+                structure: document.getElementById('art-structure').value,
+                metaTitle: document.getElementById('art-meta-title').value,
+                metaDesc: document.getElementById('art-meta-desc').value,
+                imgAlt: document.getElementById('art-img-alt').value,
+                optWebp: document.getElementById('art-opt-webp').checked,
+                optLazy: document.getElementById('art-opt-lazy').checked,
+                img: imgData.startsWith('data:') ? imgData : (id ? articles.find(a => a.id == id).img : null)
+            };
+
+            if (id) articles = articles.map(a => a.id == id ? data : a);
+            else articles.push(data);
+
+            localStorage.setItem('edito-sem-ultra-v4', JSON.stringify(articles));
+            closeModal();
+            renderKanban();
+        }
+
+        function moveStatus(id, newStatus) {
+            articles = articles.map(a => a.id == id ? {...a, status: newStatus} : a);
+            localStorage.setItem('edito-sem-ultra-v4', JSON.stringify(articles));
+            renderKanban();
+        }
+
+        function renderKanban() {
+            const cols = { ideas: document.getElementById('list-ideas'), progress: document.getElementById('list-progress'), done: document.getElementById('list-done') };
+            Object.values(cols).forEach(c => c.innerHTML = '');
+
+            articles.forEach(art => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-xl shadow-sm border border-slate-200 cursor-pointer active:scale-95 transition-all";
+                card.onclick = () => openModal(art.id);
+                
+                const thumb = art.img ? `<img src="${art.img}" class="w-full h-20 object-cover rounded-lg mb-3">` : '';
+                const optiBadge = (art.optWebp || art.imgAlt) ? `<span class="opti-badge bg-emerald-100 text-emerald-700">Web Opti</span>` : '';
+                
+                card.innerHTML = `
+                    ${thumb}
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[7px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">${art.intent}</span>
+                        ${optiBadge}
+                    </div>
+                    <h4 class="font-bold text-slate-800 text-xs mb-2 line-clamp-2">${art.title}</h4>
+                    <div class="flex justify-between items-center pt-2 border-t mt-2">
+                        <button onclick="event.stopPropagation(); moveStatus(${art.id}, '${art.status === 'ideas' ? 'progress' : (art.status === 'progress' ? 'done' : 'ideas')}')" 
+                                class="text-[8px] font-black uppercase text-indigo-600">
+                            ${art.status === 'ideas' ? '→ Rédaction' : (art.status === 'progress' ? '→ Publier' : '↺ Reset')}
+                        </button>
+                    </div>
+                `;
+                cols[art.status].appendChild(card);
+            });
+
+            document.getElementById('count-ideas').textContent = articles.filter(a => a.status === 'ideas').length;
+            document.getElementById('count-progress').textContent = articles.filter(a => a.status === 'progress').length;
+            document.getElementById('count-done').textContent = articles.filter(a => a.status === 'done').length;
+        }
+
+        window.onload = renderKanban;
+    </script>
+</body>
+</html>
+
